@@ -5,10 +5,16 @@ on:
     - cron: '0 6 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
       - name: Ping Supabase (write heartbeat)
         run: |
           set +e
@@ -37,3 +43,17 @@ jobs:
             exit 1
           fi
           exit 0
+
+      - name: Keep repo active (prevent GitHub's 60-day scheduled-workflow auto-disable)
+        run: |
+          mkdir -p .github
+          date -u +"Last heartbeat: %Y-%m-%dT%H:%M:%SZ" > .github/heartbeat.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .github/heartbeat.txt
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore: update heartbeat timestamp [skip ci]"
+            git push
+          fi
